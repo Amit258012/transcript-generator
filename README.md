@@ -1,33 +1,133 @@
 # Local Transcript
 
-Local AI transcription with TXT, timed TXT and SRT exports.
+Transcribe audio, review it alongside a waveform, edit the text and download plain TXT, timestamped TXT or SRT subtitles.
 
-Double-click **start.command** on this Mac. Keep Terminal open while working. Press Control-C there to stop the server. The app listens on http://127.0.0.1:8765.
+## Choose your setup
 
-Choose audio and click Transcribe audio. Tiny is the default. Turbo downloads a larger model the first time you select it. Language detection is automatic. Click a timestamp to play from there, edit the text, then wait for In memory before closing or exporting. Empty segments are omitted from downloads. Edits preserve segment timing.
+| Platform | What you can run |
+| --- | --- |
+| macOS on Apple Silicon (M-series) | Full app with local transcription |
+| Windows or Linux | [Frontend preview](#frontend-preview) on your computer or [full app through a Mac](#use-the-full-app-through-a-mac) |
+| macOS on Intel | Same options as Windows and Linux |
 
-Download your work before stopping the server. Transcripts and edits stay in memory until shutdown. Temporary audio files are removed during normal shutdown. Models are cached under ~/.cache/huggingface. The app has no login. Use it on a trusted Mac.
+**Native transcription currently requires an Apple Silicon Mac.** The backend calls MLX Whisper and the Python lockfile includes Apple’s Metal runtime. The repository has no Windows or Linux transcription backend. If you only want to use an existing Mac server, skip installation on the client and go to [remote access](#use-the-full-app-through-a-mac).
 
-## Rebuild on Apple Silicon
-Test environment uses Python 3.13 and Node 26.
+## 1. Get the project
+
+Install [Git](https://git-scm.com/downloads) and [Node.js with npm](https://nodejs.org/en/download). The tested setup uses Node.js 26. For the full app, also install [Python 3.13](https://www.python.org/downloads/) on the Mac.
+
+Open PowerShell on Windows or Terminal on macOS or Linux. If you already have the repository, open its folder and skip cloning.
+
+**Windows, macOS and Linux**
 
 ```sh
-python3 -m venv .venv
-.venv/bin/pip install -r requirements.lock
+git clone https://github.com/Amit258012/transcript-generator.git
+cd transcript-generator
+```
+
+## 2. Build the frontend
+
+Run these commands from the folder containing `package.json`. Repeat after pulling frontend changes.
+
+**Windows, macOS and Linux**
+
+```sh
 npm ci
 npm run build
+```
+
+This creates `dist/`, which the Python server serves directly. For a UI-only setup, continue to [frontend preview](#frontend-preview).
+
+## 3. Install the transcription backend
+
+**macOS on Apple Silicon**
+
+```sh
+python3.13 -m venv .venv
+.venv/bin/python -m pip install -r requirements.lock
+.venv/bin/python -m pip check
+```
+
+The virtual environment keeps dependencies inside the project. The app uses the FFmpeg executable supplied by `imageio-ffmpeg`. No database or API key is required.
+
+## 4. Start the full app
+
+**macOS on Apple Silicon**
+
+```sh
 ./start.command
 ```
 
-For a Chrome smoke test run the following in separate terminals from this folder.
+After setup, you can also double-click **start.command** in Finder. Keep Terminal open and visit [http://127.0.0.1:8765](http://127.0.0.1:8765) if the browser does not open automatically. On subsequent runs, only this step is needed.
+
+### Transcribe and export
+
+1. Drop an audio file onto the page or choose **Browse files**.
+2. Choose **Tiny** for a quick first test or **Turbo** for a larger model. Click **Transcribe audio**.
+3. Keep the computer online for the first download of each model. Once cached, the model can be used offline. The default model cache is under `~/.cache/huggingface/`.
+4. Click a timestamp to play that segment. Edit the text and wait for **In memory**.
+5. Download your work before stopping the server with **Ctrl+C**.
+
+| Download | Contents |
+| --- | --- |
+| TXT | Edited transcript without timestamps |
+| TXT with timings | Each segment with its start and end times, such as `[00:00:00.000 - 00:00:02.520] Welcome.` |
+| SRT | Numbered subtitle cues with start and end times |
+
+Edits preserve the original timestamps. Empty segments are omitted. Transcripts stay in server memory until shutdown. Temporary audio files are removed during normal shutdown. Closing a browser tab does not stop the server.
+
+## Frontend preview
+
+After step 2, run the preview from the project folder. This lets you inspect the upload screen. It does not provide the transcription API, editor jobs or downloads.
+
+**Windows, macOS and Linux**
+
+```sh
+npx vite preview --host 127.0.0.1 --port 4173
+```
+
+Open [http://127.0.0.1:4173](http://127.0.0.1:4173) or the address printed in the terminal. Press **Ctrl+C** to stop.
+
+## Use the full app through a Mac
+
+Run steps 1–4 on an Apple Silicon Mac you control. The client needs an SSH client and an account with SSH access to that Mac. Audio travels through the SSH tunnel to the Mac, where transcription and temporary storage happen. Use this option only if you want the audio processed on that Mac.
+
+**Windows, macOS and Linux** — on the client, replace `username` and `mac-hostname` with the Mac account and address.
+
+```sh
+ssh -N -L 127.0.0.1:8766:127.0.0.1:8765 username@mac-hostname
+```
+
+Keep the SSH session open and visit [http://127.0.0.1:8766](http://127.0.0.1:8766) on the client. Press **Ctrl+C** to close the tunnel. Stop the server separately on the Mac. The app has no login, so keep the server bound to the loopback address.
+
+## Troubleshooting
+
+- **Missing dist directory** — run step 2 from the project root before launching the backend.
+- **Python command missing** — install Python 3.13 and reopen Terminal. If `python3 --version` reports 3.13, you can use `python3` in place of `python3.13`.
+- **Model loading or transcription fails** — check the server terminal, internet access for the first download and available disk space. Try Tiny first.
+- **Port 8765 in use** — close the earlier server or choose another port.
+
+**macOS on Apple Silicon** — alternate port
+
+```sh
+PORT=8767 ./start.command
+```
+
+## Optional end-to-end test
+
+Install Google Chrome and complete steps 1–3. Open two terminals in the project folder.
+
+**macOS on Apple Silicon** — terminal 1
 
 ```sh
 PORT=18765 NO_BROWSER=1 ./start.command
 ```
+
+**macOS on Apple Silicon** — terminal 2
 
 ```sh
 say -o /tmp/transcript-example.aiff "Welcome to the local transcription test. Today we are recording a short audio sample."
 node smoke.mjs /tmp/transcript-example.aiff
 ```
 
-Choose **TXT with timings** in the editor to download transcript-timed.txt with start and end times for each segment.
+The test uses Tiny and checks playback, editing, reloading and all three downloads. Stop the test server with **Ctrl+C** in terminal 1.
