@@ -1,0 +1,43 @@
+.venv/
+node_modules/
+dist/
+data/
+*.log
+__pycache__/
+.DS_Store
+
+# Local configuration and credentials
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+.aws/
+
+# Python and test caches
+*.py[cod]
+.pytest_cache/
+.cache/
+coverage/
+playwright-report/
+test-results/
+
+# Local models, recordings and transcript exports
+/models/
+/uploads/
+/exports/
+*.safetensors
+*.npz
+*.wav
+*.aiff
+*.mp3
+*.m4a
+*.flac
+*.ogg
+*.aac
+*.srt
+/transcript*.txt
+
+# Editor settings
+.idea/
+.vscode/
