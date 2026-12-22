@@ -1,4 +1,7 @@
 # Local Transcript
+
+Local AI transcription with TXT, timed TXT and SRT exports.
+
 Double-click **start.command** on this Mac. Keep Terminal open while working. Press Control-C there to stop the server. The app listens on http://127.0.0.1:8765.
 
 Choose audio and click Transcribe audio. Tiny is the default. Turbo downloads a larger model the first time you select it. Language detection is automatic. Click a timestamp to play from there, edit the text, then wait for In memory before closing or exporting. Empty segments are omitted from downloads. Edits preserve segment timing.
