@@ -25,23 +25,76 @@ function downloadTimedText(segments: Job['segments']){
  setTimeout(()=>URL.revokeObjectURL(link.href),10000)
 }
 
+type Summary=Pick<Job,'id'|'name'|'status'>&{progress:number,eta:number|null,error?:string}
+function remaining(seconds:number){
+ const mins=Math.floor(seconds/60)
+ return (mins?mins+'m ':'')+seconds%60+'s'
+}
+function Batch({batch}:{batch:string}){
+ const [rows,setRows]=useState<Summary[]>([])
+ const [error,setError]=useState('')
+ useEffect(()=>{
+  let stopped=false,timer:number
+  async function poll(){
+   try{
+    const response=await fetch('/api/batches/'+encodeURIComponent(batch))
+    if(response.status===404){setError('Batch unavailable. The server may have restarted.');return}
+    if(!response.ok)throw Error()
+    const data:Summary[]=await response.json()
+    if(stopped)return
+    if(data.length===1&&data[0].status==='Ready'){
+     location.replace('?job='+data[0].id)
+     return
+    }
+    setRows(data)
+    setError('')
+    if(data.every(row=>['Ready','Failed'].includes(row.status)))return
+   }catch{setError('Connection lost. Retrying…')}
+   if(!stopped)timer=window.setTimeout(poll,600)
+  }
+  poll()
+  return ()=>{stopped=true;clearTimeout(timer)}
+ },[batch])
+ const ready=rows.filter(r=>r.status==='Ready').length
+ const failed=rows.filter(r=>r.status==='Failed').length
+ return <><a href="/"><ArrowLeft/> New transcription</a>
+ <h2>Transcription queue</h2>
+ <div role="status">{rows.length?ready+' of '+rows.length+' ready'+(failed?' · '+failed+' failed':''):!error&&'Loading…'}</div>
+ {error&&<p role="alert">{error}</p>}
+ {rows.map((row,i)=><article className="task" key={row.id}>
+ <div className="row"><strong>{i+1}. {row.name}</strong>
+ {row.status==='Ready'&&<a href={'?batch='+encodeURIComponent(batch)+'&job='+row.id}>Open transcript <ArrowRight/></a>}</div>
+ <progress aria-label={row.name} value={row.progress} max={100}/>
+ <div className="row"><small>{row.status} {row.status!=='Failed'&&row.progress+'%'}</small>
+ {row.error?<small className="error">{row.error}</small>:row.status!=='Ready'&&
+ <small>{row.eta===null?'Estimating…':'About '+remaining(row.eta)+' left'}</small>}</div>
+ </article>)}
+ {ready+failed<rows.length&&<p>Times include queue wait and update as audio is processed. First model download may take a few minutes.</p>}
+ </>
+}
 function Home(){
- const [file,pick]=useState<File>(),[model,select]=useState('tiny'),[message,set]=useState('')
+ const [files,pick]=useState<File[]>([]),[model,select]=useState('tiny'),[message,set]=useState('')
+ const uploading=message==='Uploading…'
  async function start(){
-  if(!file)return
+  if(!files.length||uploading)return
   const body=new FormData()
-  body.append('file',file)
+  files.forEach(file=>body.append('files',file))
   set('Uploading…')
-  try{location.href='?job='+await api('?model='+model,{method:'POST',body})}
-  catch{set('Upload failed. Try again.')}
+  try{
+   const response=await fetch('/api/batches?model='+model,{method:'POST',body})
+   if(!response.ok)throw Error()
+   location.href='?batch='+await response.json()
+  }catch{set('Upload failed. Try again.')}
  }
- return <><section><h1>Transcribe audio in one place.</h1><p>Edit the text, then download plain TXT, TXT with timings, or SRT.</p></section>
- <article><label onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();pick(e.dataTransfer.files[0])}}>
- <input hidden type="file" accept="audio/*,.m4a,.flac,.aiff" onChange={e=>pick(e.target.files?.[0])}/>
- {file?<FileAudio/>:<UploadCloud/>}<strong>{file?.name||'Drop your audio here'}</strong>
- <small>MP3 · WAV · M4A · FLAC · AAC · OGG</small><span>{file?'Change file':'Browse files'}</span></label>
- <div className="row"><select aria-label="Model" value={model} onChange={e=>select(e.target.value)}><option value="turbo">Balanced · Turbo</option><option value="tiny">Fast · Tiny</option></select>
- <button disabled={!file||message==='Uploading…'} onClick={start}>Transcribe audio <ArrowRight/></button></div>{message}</article>
+ return <><section><h1>Transcribe audio in one place.</h1><p>Choose one or more recordings. Edit and export each transcript.</p></section>
+ <article><label onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();if(!uploading)pick(Array.from(e.dataTransfer.files))}}>
+ <input hidden multiple disabled={uploading} type="file" accept="audio/*,.m4a,.flac,.aiff" onChange={e=>{pick(Array.from(e.target.files||[]));e.target.value=''}}/>
+ {files.length?<FileAudio/>:<UploadCloud/>}<strong>{files.length?files.length+' selected':'Drop your audio files here'}</strong>
+ <small>MP3 · WAV · M4A · FLAC · AAC · OGG</small><span>{files.length?'Change selection':'Browse files'}</span></label>
+ {files.map((file,i)=><div key={i} className="row"><strong>{file.name}</strong>
+ <button disabled={uploading} onClick={()=>pick(files.filter((_,j)=>i!==j))}>Remove</button></div>)}
+ <div className="row"><select disabled={uploading} aria-label="Model" value={model} onChange={e=>select(e.target.value)}><option value="turbo">Balanced · Turbo</option><option value="tiny">Fast · Tiny</option></select>
+ <button disabled={!files.length||uploading} onClick={start}>{files.length>1?'Transcribe '+files.length+' files':'Transcribe audio'} <ArrowRight/></button></div><div role="status">{message}</div></article>
  <p><LockKeyhole/> Download before stopping the app. Audio stays on this Mac. Models download on first use.</p>
  </>
 }
@@ -87,7 +140,7 @@ function Editor({id}:{id:string}){
  }catch{report('Unsaved. Check connection or edits in another tab.')}
  finally{busy.current=false}
  }
- return <><a href="/"><ArrowLeft/> New transcription</a>
+ return <><a href={batch?"?batch="+encodeURIComponent(batch):"/"}><ArrowLeft/> {batch?"Back to queue":"New transcription"}</a>
  {!job?<article><h2>{status}</h2>First use may take a few minutes.</article>:<>
  <h2>{job.name}</h2><article><Player id={id} tick={tick} audio={audio}/></article>
  <div className="row"><small aria-live="polite">{saved}</small>{saved.startsWith('Unsaved')&&<button onClick={save}>Retry</button>}
@@ -98,5 +151,6 @@ function Editor({id}:{id:string}){
  <button onClick={()=>{audio.current!.currentTime=s.start;audio.current!.play()}}>{Math.floor(s.start/60)}:{String(Math.floor(s.start%60)).padStart(2,'0')}</button>
  <textarea aria-label={'Segment '+(i+1)} defaultValue={s.text} onChange={e=>{s.text=e.target.value;version.current++;save()}}/></div>)}</>}</>
 }
+const batch=new URLSearchParams(location.search).get("batch")
 const id=new URLSearchParams(location.search).get('job')
-createRoot(document.getElementById('root')!).render(<><header><a href="/"><AudioLines/> Local Transcript</a><small>● On device</small></header><main>{id?<Editor id={encodeURIComponent(id)}/>:<Home/>}</main></>)
+createRoot(document.getElementById('root')!).render(<><header><a href="/"><AudioLines/> Local Transcript</a><small>● On device</small></header><main>{id?<Editor id={encodeURIComponent(id)}/>:batch?<Batch batch={batch}/>:<Home/>}</main></>)

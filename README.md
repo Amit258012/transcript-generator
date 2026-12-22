@@ -131,3 +131,25 @@ node smoke.mjs /tmp/transcript-example.aiff
 ```
 
 The test uses Tiny and checks playback, editing, reloading and all three downloads. Stop the test server with **Ctrl+C** in terminal 1.
+
+## Batch transcription
+
+Select or drop multiple recordings together. Remove any unwanted files before starting, choose one model for the batch, and click **Transcribe**. Keep the page open during upload. The queue opens when the server accepts the files.
+
+- Audio is prepared in order. One recording transcribes at a time to limit GPU memory use.
+- Each bar tracks transcription of that recording. Whisper reports audio frames in windows, so progress advances in steps. Short clips may jump straight to 100%.
+- **Estimating…** means the model is loading or there is too little timing data. Remaining times use measured speed and include earlier jobs. Silence, model changes and first-run setup can make estimates less accurate.
+- Open any ready transcript while others run. Use **Back to queue** to switch recordings. One unreadable file does not cancel the rest.
+- Reload the queue URL to check progress while the same server is running. Export each transcript before shutdown. A single successful file opens directly in the editor.
+
+### Batch tests
+
+With the test server running on port 18765 as above, run the following from the project folder. The browser tests generate speech using macOS and may download the selected model.
+
+**macOS on Apple Silicon**
+
+```sh
+.venv/bin/python -m unittest test_progress test_batch
+node batch-smoke.mjs tiny
+node batch-smoke.mjs turbo
+```

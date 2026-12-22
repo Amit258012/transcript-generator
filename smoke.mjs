@@ -8,7 +8,7 @@ try {
  await page.goto('http://127.0.0.1:18765')
  await page.locator('input').setInputFiles(process.argv[2])
  await page.selectOption('select','tiny')
- await page.click('button')
+ await page.getByRole('button',{name:'Transcribe audio'}).click()
  const area=page.locator('textarea').first()
  await area.waitFor({timeout:120000})
  console.log(await area.inputValue())

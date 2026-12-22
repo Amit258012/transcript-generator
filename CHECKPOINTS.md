@@ -9,5 +9,13 @@
 Verified in headless Chrome with a 4.96-second synthesized English sample on Apple Silicon. Tiny generated two segments. Playback advanced, the first edit persisted through reload, and all three downloads contained the edit. The SRT split was 00:00:02,520.
 
 ## Follow-up testing
-- [ ] Turbo model download and transcription
+- [x] Turbo model download and transcription
 - [ ] Long recordings and multilingual audio
+
+## Batch processing
+- [x] Multi-file selection, drop and sequential processing
+- [x] Per-file progress and queue-aware estimates
+- [x] Failure isolation, reload, edits and exports
+- [x] Browser and backend regression tests
+
+Nine unit tests passed. Chrome verified both Tiny and Turbo on duplicate names, a 378-second synthesized English recording, invalid audio, queue reload, in-progress estimates, editing during processing, independent exports and all-invalid batches. The separate single-file smoke test passed with Tiny. Multilingual accuracy remains unverified.

@@ -2,7 +2,9 @@ from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor
 from tempfile import TemporaryDirectory
 from threading import Lock
-import shutil, subprocess, uuid
+import shutil, subprocess, uuid, wave
+from time import monotonic
+from progress import summaries, transcribe_with_progress
 from fastapi import FastAPI, UploadFile, HTTPException, Request
 from fastapi.responses import FileResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
@@ -15,6 +17,8 @@ root = Path(workspace.name)
 jobs = {}
 edit_lock = Lock()
 pool = ThreadPoolExecutor(1)
+preparation = ThreadPoolExecutor(1)
+rates = {}
 app = FastAPI()
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost","127.0.0.1"])
 models = {"tiny":"mlx-community/whisper-tiny-mlx",
@@ -29,7 +33,7 @@ async def local(request: Request, call_next):
     return await call_next(request)
 
 
-def process(key, model):
+def prepare(key, model):
     src = root/key
     wav = root/(key+".wav")
     try:
@@ -37,8 +41,24 @@ def process(key, model):
         subprocess.run([imageio_ffmpeg.get_ffmpeg_exe(), "-v","error","-nostdin",
                         "-protocol_whitelist","file",
                         "-i",str(src),"-vn","-ar","16000","-ac","1",str(wav)], check=True)
-        src.unlink()
-        jobs[key]["status"] = "Loading model"
+        with wave.open(str(wav)) as audio:
+            duration = audio.getnframes() / audio.getframerate()
+        if not duration:
+            raise ValueError("Empty audio")
+        jobs[key].update(status="Queued", duration=duration)
+        pool.submit(process, key, model)
+    except Exception:
+        wav.unlink(missing_ok=True)
+        jobs[key].update(status="Failed", error="Could not read audio. Try another file.")
+    finally:
+        src.unlink(missing_ok=True)
+
+
+def process(key, model):
+    wav = root/(key+".wav")
+    item = jobs[key]
+    try:
+        item["status"] = "Loading model"
         from huggingface_hub import snapshot_download
         try:
             path = snapshot_download(models[model], local_files_only=True)
@@ -49,29 +69,66 @@ def process(key, model):
         import mlx_whisper, numpy as np, wave
         with wave.open(str(wav)) as audio:
             samples = np.frombuffer(audio.readframes(audio.getnframes()), dtype="<i2").astype(np.float32)/32768
-        jobs[key]["status"] = "Transcribing"
-        result = mlx_whisper.transcribe(samples, path_or_hf_repo=path, verbose=None)
+        started = monotonic()
+        item.update(status="Transcribing", started=started)
+        result = transcribe_with_progress(
+            mlx_whisper.transcribe, samples, path,
+            lambda fraction: item.update(fraction=fraction))
+        rates[model] = (monotonic() - started) / item["duration"]
         segments = [dict(start=s["start"],end=s["end"],text=s["text"].strip())
                     for s in result["segments"]]
         jobs[key].update(segments=segments, status="Ready")
     except Exception:
         import traceback
         traceback.print_exc()
-        jobs[key]["status"] = "Failed"
-    finally:
-        src.unlink(missing_ok=True)
+        item.update(status="Failed", error="Transcription failed. Check model access and retry.")
+        wav.unlink(missing_ok=True)
+
+
+def enqueue(file, model, batch):
+    key = uuid.uuid4().hex
+    item = dict(id=key, name=file.filename, status="Preparing audio",
+                segments=[], revision=0, model=model, batch=batch)
+    try:
+        with (root/key).open("wb") as output:
+            shutil.copyfileobj(file.file,output)
+    except OSError:
+        (root/key).unlink(missing_ok=True)
+        item.update(status="Failed", error="Upload failed. Check available storage.")
+    with edit_lock:
+        jobs[key] = item
+        if item["status"] != "Failed":
+            preparation.submit(prepare, key, model)
+    return key
 
 
 @app.post("/api/jobs")
 def upload(file: UploadFile, model: str="turbo"):
     if model not in models:
         raise HTTPException(400)
-    key = uuid.uuid4().hex
-    with (root/key).open("wb") as output:
-        shutil.copyfileobj(file.file,output)
-    jobs[key] = dict(id=key, name=file.filename, status="Queued", segments=[], revision=0)
-    pool.submit(process,key,model)
-    return key
+    return enqueue(file, model, uuid.uuid4().hex)
+
+
+@app.post("/api/batches")
+def create_batch(files: list[UploadFile], model: str="tiny"):
+    if model not in models:
+        raise HTTPException(400)
+    batch = uuid.uuid4().hex
+    for file in files:
+        enqueue(file, model, batch)
+    return batch
+
+
+@app.get("/api/batches/{batch}")
+def batch_status(batch: str):
+    with edit_lock:
+        queue = [item.copy() for item in jobs.values()
+                 if item["batch"] == batch or item["status"] not in ("Ready","Failed")]
+    result = [row for row in summaries(queue, rates.copy(), monotonic())
+              if jobs[row["id"]]["batch"] == batch]
+    if not result:
+        raise HTTPException(404)
+    return result
 
 
 @app.get("/api/jobs/{key}")
