@@ -1,6 +1,7 @@
+import {Downloads} from './Downloads'
 import {useState,useEffect,useRef} from 'react'
 import {createRoot} from 'react-dom/client'
-import {AudioLines,UploadCloud,LockKeyhole,ArrowRight,FileAudio,Download,ArrowLeft,Moon,Sun} from 'lucide-react'
+import {AudioLines,UploadCloud,LockKeyhole,ArrowRight,FileAudio,ArrowLeft,Moon,Sun} from 'lucide-react'
 import WaveSurfer from 'wavesurfer.js'
 
 type Job={id:string,name:string,status:string,revision:number,segments:{text:string,start:number,end:number}[]}
@@ -9,7 +10,7 @@ async function api(path='',options?:RequestInit){
  if(!r.ok)throw Error('Request failed')
  return r.json()
 }
-function downloadTimedText(segments: Job['segments']){
+function timedText(segments: Job['segments']){
  function timestamp(seconds:number){
   const ms=Math.round(seconds*1000)
   const pad=(n:number)=>String(Math.floor(n)).padStart(2,'0')
@@ -18,11 +19,7 @@ function downloadTimedText(segments: Job['segments']){
  const text=segments.filter(s=>s.text.trim()).map(s=>
   `[${timestamp(s.start)} - ${timestamp(s.end)}] ${s.text}`
  ).join('\n\n')
- const link=document.createElement('a')
- link.href=URL.createObjectURL(new Blob([text+'\n'],{type:'text/plain;charset=utf-8'}))
- link.download='transcript-timed.txt'
- link.click()
- setTimeout(()=>URL.revokeObjectURL(link.href),10000)
+ return new Blob([text+'\n'],{type:'text/plain;charset=utf-8'})
 }
 
 type Summary=Pick<Job,'id'|'name'|'status'>&{progress:number,eta:number|null,error?:string}
@@ -173,8 +170,7 @@ function Editor({id}:{id:string}){
  {!job?<article><h2>{status}</h2>First use may take a few minutes.</article>:<>
  <h2>{job.name}</h2><article><Player id={id} tick={tick} audio={audio}/></article>
  <div className="row"><small aria-live="polite">{saved}</small>{saved.startsWith('Unsaved')&&<button onClick={save}>Retry</button>}
- {['txt','srt'].map(f=><button key={f} disabled={saved!=='In memory'} onClick={()=>location.href='/api/jobs/'+id+'/export/'+f}><Download/>{f.toUpperCase()}</button>)}
- <button disabled={saved!=='In memory'} onClick={()=>downloadTimedText(job.segments)}><Download/>TXT with timings</button></div>
+ <Downloads id={job.id} name={job.name} disabled={saved!=='In memory'} timed={()=>timedText(job.segments)}/></div>
  {job.segments.length===0&&<p>No speech detected.</p>}
  {job.segments.map((s,i)=><div key={i} className={'segment '+(time>=s.start&&time<s.end?'active':'')}>
  <button onClick={()=>{audio.current!.currentTime=s.start;audio.current!.play()}}>{Math.floor(s.start/60)}:{String(Math.floor(s.start%60)).padStart(2,'0')}</button>

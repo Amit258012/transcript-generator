@@ -41,16 +41,16 @@ header{background:var(--panel);padding:20px 6%;border-bottom:1px solid var(--lin
 header small{color:var(--green);background:var(--badge);padding:5px 12px;border-radius:22px}
 a{color:inherit;text-decoration:none;font-weight:600}
 svg{width:18px;vertical-align:middle}
-header a svg,label svg{width:40px;height:40px;background:#5841d8;color:white;padding:8px;border-radius:12px}
+header a svg,article label svg{width:40px;height:40px;background:#5841d8;color:white;padding:8px;border-radius:12px}
 main{width:min(700px,92%);margin:48px auto}
 section,p{text-align:center}
 h1{font-size:clamp(32px,5vw,46px);letter-spacing:-.055em;line-height:1.1;margin:12vh 0 10px}
 p,small{color:var(--muted);font-size:14px}
 section p{font-size:18px;margin:0 0 32px}
 article,.entry{background:var(--panel);border:1px solid var(--line);padding:24px;border-radius:22px;box-shadow:0 10px 36px #23205209;margin:18px 0}
-label{display:grid;justify-items:center;gap:10px;padding:44px 12px;background:var(--drop);border:2px dashed var(--dash);border-radius:16px;cursor:pointer;text-align:center}
-label:hover,.active{background:var(--active)}
-label svg{background:var(--tile);color:var(--link);width:54px;height:54px;padding:12px}
+article label{display:grid;justify-items:center;gap:10px;padding:44px 12px;background:var(--drop);border:2px dashed var(--dash);border-radius:16px;cursor:pointer;text-align:center}
+article label:hover,.active{background:var(--active)}
+article label svg{background:var(--tile);color:var(--link);width:54px;height:54px;padding:12px}
 strong{font-size:20px}
 button,span,select{font:600 15px system-ui;border-radius:10px;border:1px solid var(--line);background:var(--panel);padding:12px 16px;color:var(--link);cursor:pointer}
 button{background:#5841d8;color:white;border:none;justify-content:center}
@@ -75,3 +75,12 @@ header small{margin-left:auto}
 .theme:hover{background:var(--active);color:var(--link)}
 :focus-visible{outline:3px solid var(--played);outline-offset:3px}
 @media(max-width:440px){header small{display:none}}
+dialog{width:min(440px,92vw);padding:24px;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:20px;box-shadow:0 18px 65px #0003}
+dialog::backdrop{background:#08092399}
+dialog h2{margin:0;font-size:22px}
+dialog label{display:block;margin:20px 0 6px;font-weight:600}
+.filename{display:flex;align-items:center;background:var(--page);border:1px solid var(--line);border-radius:10px;padding-right:14px}
+.filename input{min-width:0;flex:1;background:transparent;font:inherit;color:inherit;border:0;padding:12px;border-radius:10px}
+dialog button[type=button]{background:var(--active);color:var(--link)}
+#file-help{display:block;margin-top:8px}
+.invalid{color:var(--danger)}

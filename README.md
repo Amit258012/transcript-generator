@@ -153,3 +153,7 @@ With the test server running on port 18765 as above, run the following from the 
 node batch-smoke.mjs tiny
 node batch-smoke.mjs turbo
 ```
+
+## Name your downloads
+
+Choose TXT, SRT or TXT with timings. Edit the suggested file name and press Enter or click **Download**. The app adds the file extension. Timed text defaults to a `-timed` suffix. Press Escape or click **Cancel** to go back. Each recording remembers your last confirmed name in this browser tab.

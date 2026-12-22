@@ -22,3 +22,7 @@ Nine unit tests passed. Chrome verified both Tiny and Turbo on duplicate names, 
 
 ## Appearance
 - [x] System default, persistent theme toggle and light/dark browser tests across upload, queue and editor
+
+## Download names
+- [x] Suggest the audio name, validate edits, append the export extension and remember names per recording in the current tab
+- [x] Verify cancellation, keyboard controls, duplicate batch names and all three downloads in Chrome
