@@ -6,6 +6,7 @@ const browser=await chromium.launch({channel:'chrome'})
 try {
  const page=await browser.newPage()
  page.on('pageerror',console.error)
+ await page.addInitScript(()=>{window.showSaveFilePicker=undefined})
  await page.goto('http://127.0.0.1:18765')
  await page.locator('input').setInputFiles(process.argv[2])
  await page.selectOption('select','tiny')

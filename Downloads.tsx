@@ -5,6 +5,15 @@ type Format='txt'|'srt'|'timed'
 const labels={txt:'TXT',srt:'SRT',timed:'TXT with timings'}
 type Props={id:string,name:string,disabled:boolean,timed:()=>Blob}
 
+type PickerWindow=Window & {
+ showSaveFilePicker?:(options:{
+  suggestedName:string
+  types:{description:string,accept:Record<string,string[]>}[]
+ })=>Promise<FileSystemFileHandle>
+}
+const browser=window as PickerWindow
+const canPick=typeof browser.showSaveFilePicker==='function'
+
 function validate(name:string){
  if(!name)return 'Enter a file name.'
  if(/[<>:"/\\|?*\x00-\x1f]/.test(name)||name.endsWith('.'))return 'Remove special characters or a trailing period.'
@@ -44,6 +53,11 @@ export function Downloads({id,name,disabled,timed}:Props){
   setBusy(true)
   setError('')
   try{
+   // Open the picker before fetching so the browser still sees the user gesture.
+   const handle=canPick?await browser.showSaveFilePicker!({
+    suggestedName:stem+extension,
+    types:[{description:labels[format],accept:{'text/plain':[extension]}}]
+   }):null
    let blob:Blob
    if(format==='timed')blob=timed()
    else{
@@ -51,18 +65,33 @@ export function Downloads({id,name,disabled,timed}:Props){
     if(!response.ok)throw Error()
     blob=await response.blob()
    }
-   const link=document.createElement('a')
-   link.href=URL.createObjectURL(blob)
-   link.download=stem+extension
-   link.click()
-   setTimeout(()=>URL.revokeObjectURL(link.href),10000)
+   if(handle){
+    const writer=await handle.createWritable()
+    try{
+     await writer.write(blob)
+     await writer.close()
+    }catch(reason){
+     await writer.abort().catch(()=>{})
+     throw reason
+    }
+   }else{
+    const link=document.createElement('a')
+    link.href=URL.createObjectURL(blob)
+    link.download=stem+extension
+    link.click()
+    setTimeout(()=>URL.revokeObjectURL(link.href),10000)
+   }
+   const confirmed=handle?.name.replace(/\.(txt|srt)$/i,'')||stem
    try{
-    if(format==='timed')sessionStorage.setItem(key+'-timed',stem)
-    else if(sessionStorage.getItem(key)!==stem)sessionStorage.removeItem(key+'-timed')
-    sessionStorage.setItem(key,format==='timed'?stem.replace(/-timed$/i,''):stem)
+    if(format==='timed')sessionStorage.setItem(key+'-timed',confirmed)
+    else if(sessionStorage.getItem(key)!==confirmed)sessionStorage.removeItem(key+'-timed')
+    sessionStorage.setItem(key,format==='timed'?confirmed.replace(/-timed$/i,''):confirmed)
    }catch{}
    dialog.current!.close()
-  }catch{setError('Download failed. Check the local server and try again.')}
+  }catch(reason){
+   if(!(reason instanceof DOMException&&reason.name==='AbortError'))
+    setError('Could not save. Check folder permissions and the local server, then retry.')
+  }
   finally{setBusy(false)}
  }
  return <>
@@ -83,7 +112,7 @@ export function Downloads({id,name,disabled,timed}:Props){
    </small>
    <div className="row">
     <button type="button" disabled={busy} onClick={()=>dialog.current!.close()}>Cancel</button>
-    <button type="submit" disabled={!!invalid||busy||disabled}><Download/>Download</button>
+    <button type="submit" disabled={!!invalid||busy||disabled}><Download/>{canPick?'Choose location…':'Download'}</button>
    </div>
   </form>
  </dialog>

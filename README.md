@@ -157,3 +157,5 @@ node batch-smoke.mjs turbo
 ## Name your downloads
 
 Choose TXT, SRT or TXT with timings. Edit the suggested file name and press Enter or click **Download**. The app adds the file extension. Timed text defaults to a `-timed` suffix. Press Escape or click **Cancel** to go back. Each recording remembers your last confirmed name in this browser tab.
+
+In desktop Chrome, click **Choose location…** to select a folder and confirm the filename. Cancelling returns you to the filename dialog. Browsers without file picker support use their normal download settings.

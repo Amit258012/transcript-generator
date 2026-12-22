@@ -26,3 +26,5 @@ Nine unit tests passed. Chrome verified both Tiny and Turbo on duplicate names, 
 ## Download names
 - [x] Suggest the audio name, validate edits, append the export extension and remember names per recording in the current tab
 - [x] Verify cancellation, keyboard controls, duplicate batch names and all three downloads in Chrome
+
+- [x] Choose a save location for all three exports. Tested simulated picker writes, cancellation and browser download fallback.
