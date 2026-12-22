@@ -1,6 +1,6 @@
 import {useState,useEffect,useRef} from 'react'
 import {createRoot} from 'react-dom/client'
-import {AudioLines,UploadCloud,LockKeyhole,ArrowRight,FileAudio,Download,ArrowLeft} from 'lucide-react'
+import {AudioLines,UploadCloud,LockKeyhole,ArrowRight,FileAudio,Download,ArrowLeft,Moon,Sun} from 'lucide-react'
 import WaveSurfer from 'wavesurfer.js'
 
 type Job={id:string,name:string,status:string,revision:number,segments:{text:string,start:number,end:number}[]}
@@ -98,11 +98,40 @@ function Home(){
  <p><LockKeyhole/> Download before stopping the app. Audio stays on this Mac. Models download on first use.</p>
  </>
 }
+function ThemeButton(){
+ const root=document.documentElement
+ const [dark,setDark]=useState(()=>root.dataset.theme==='dark')
+ useEffect(()=>{
+  const media=matchMedia('(prefers-color-scheme: dark)')
+  function sync(){
+   if(!root.dataset.automatic)return
+   root.dataset.theme=media.matches?'dark':'light'
+   setDark(media.matches)
+  }
+  media.addEventListener('change',sync)
+  return ()=>media.removeEventListener('change',sync)
+ },[])
+ const action=dark?'Switch to light theme':'Switch to dark theme'
+ return <button className="theme" title={action} aria-label={action} onClick={()=>{
+  delete root.dataset.automatic
+  root.dataset.theme=dark?'light':'dark'
+  try{localStorage.setItem('theme',root.dataset.theme)}catch{}
+  setDark(!dark)
+ }}>{dark?<Sun/>:<Moon/>}</button>
+}
+
 function Player({id,tick,audio}:{id:string,tick:(n:number)=>void,audio:React.RefObject<HTMLAudioElement|null>}){
  const box=useRef<HTMLDivElement>(null)
  useEffect(()=>{
- const wave=WaveSurfer.create({container:box.current!,media:audio.current!,waveColor:'#b6b0eb',progressColor:'#553bd5',height:66,barWidth:3,barGap:2,barRadius:2})
- return ()=>wave.destroy()
+ function colors(){
+  const style=getComputedStyle(document.documentElement)
+  return {waveColor:style.getPropertyValue('--wave').trim(),progressColor:style.getPropertyValue('--played').trim()}
+ }
+ const wave=WaveSurfer.create({container:box.current!,media:audio.current!,...colors(),height:66,barWidth:3,barGap:2,barRadius:2})
+ const refresh=()=>wave.setOptions(colors())
+ const observer=new MutationObserver(refresh)
+ observer.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']})
+ return ()=>{observer.disconnect();wave.destroy()}
  },[])
  return <><div ref={box}/><audio controls ref={audio} src={'/api/jobs/'+id+'/audio'} onTimeUpdate={e=>tick(e.currentTarget.currentTime)}/></>
 }
@@ -153,4 +182,4 @@ function Editor({id}:{id:string}){
 }
 const batch=new URLSearchParams(location.search).get("batch")
 const id=new URLSearchParams(location.search).get('job')
-createRoot(document.getElementById('root')!).render(<><header><a href="/"><AudioLines/> Local Transcript</a><small>● On device</small></header><main>{id?<Editor id={encodeURIComponent(id)}/>:batch?<Batch batch={batch}/>:<Home/>}</main></>)
+createRoot(document.getElementById('root')!).render(<><header><a href="/"><AudioLines/> Local Transcript</a><small>● On device</small><ThemeButton/></header><main>{id?<Editor id={encodeURIComponent(id)}/>:batch?<Batch batch={batch}/>:<Home/>}</main></>)

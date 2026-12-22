@@ -1,0 +1,41 @@
+import {chromium} from 'playwright'
+import assert from 'node:assert/strict'
+const browser=await chromium.launch({channel:'chrome'})
+try {
+ const page=await browser.newPage({colorScheme:'dark',viewport:{width:390,height:844}})
+ const errors=[]
+ page.on('pageerror',e=>errors.push(e.message))
+ await page.goto('http://127.0.0.1:18765')
+ async function check(theme){
+  await page.getByRole('button',{name:'Switch to '+(theme==='dark'?'light':'dark')+' theme'}).waitFor()
+  assert.equal(await page.evaluate(()=>getComputedStyle(document.body).backgroundColor),theme==='dark'?'rgb(16, 18, 27)':'rgb(248, 249, 253)')
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+ }
+ await check('dark')
+ await page.emulateMedia({colorScheme:'light'})
+ await check('light')
+ await page.click('.theme')
+ await page.reload()
+ await check('dark')
+ await page.locator('input').setInputFiles([process.argv[2],process.argv[2]])
+ await page.getByText('Transcribe 2 files').click()
+ await page.locator('.task').first().waitFor()
+ await check('dark')
+ await page.click('.theme')
+ await check('light')
+ await page.getByText('Open transcript').first().click({timeout:120000})
+ await page.locator('textarea').first().fill('Theme check')
+ await page.getByText('In memory',{exact:true}).waitFor()
+ await check('light')
+ await page.setViewportSize({width:1280,height:800})
+ await page.waitForFunction(()=>document.querySelector('audio').readyState>=2)
+ await page.locator('audio').evaluate(a=>a.currentTime=1)
+ await page.click('.theme')
+ await check('dark')
+ assert.equal(await page.locator('textarea').first().inputValue(),'Theme check')
+ assert.equal(await page.locator('audio').evaluate(a=>a.currentTime),1)
+ await page.getByText('Back to queue').click()
+ await check('dark')
+ assert.deepEqual(errors,[])
+ console.log('Theme checks passed')
+}finally{await browser.close()}

@@ -19,3 +19,6 @@ Verified in headless Chrome with a 4.96-second synthesized English sample on App
 - [x] Browser and backend regression tests
 
 Nine unit tests passed. Chrome verified both Tiny and Turbo on duplicate names, a 378-second synthesized English recording, invalid audio, queue reload, in-progress estimates, editing during processing, independent exports and all-invalid batches. The separate single-file smoke test passed with Tiny. Multilingual accuracy remains unverified.
+
+## Appearance
+- [x] System default, persistent theme toggle and light/dark browser tests across upload, queue and editor
