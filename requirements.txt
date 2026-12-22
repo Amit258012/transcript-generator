@@ -3,3 +3,4 @@ uvicorn
 python-multipart
 mlx-whisper
 imageio-ffmpeg
+mcp==1.30.0

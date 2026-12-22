@@ -159,3 +159,39 @@ node batch-smoke.mjs turbo
 Choose TXT, SRT or TXT with timings. Edit the suggested file name and press Enter or click **Download**. The app adds the file extension. Timed text defaults to a `-timed` suffix. Press Escape or click **Cancel** to go back. Each recording remembers your last confirmed name in this browser tab.
 
 In desktop Chrome, click **Choose location…** to select a folder and confirm the filename. Cancelling returns you to the filename dialog. Browsers without file picker support use their normal download settings.
+
+## Local MCP server
+
+On an Apple Silicon Mac, install the Python dependencies from requirements.lock as in step 3. The MCP server runs over stdio without Node.js, a browser or a listening port. Run registration from the project root.
+
+**Codex**
+
+```sh
+codex mcp add local-transcript -- "$PWD/.venv/bin/python" "$PWD/transcript_mcp.py"
+```
+
+**Claude Desktop**
+
+In Settings → Developer → Edit Config, merge this entry into the existing mcpServers object. Replace both example paths with absolute paths. Quit and reopen Claude Desktop.
+
+```json
+{
+  "mcpServers": {
+    "local-transcript": {
+      "command": "/absolute/path/to/transcript-generator/.venv/bin/python",
+      "args": ["/absolute/path/to/transcript-generator/transcript_mcp.py"]
+    }
+  }
+}
+```
+
+Keep the project and virtual environment at the configured paths. Each client launches its own server with a separate in-memory queue. Jobs expire when the process exits. The server uses the project's mcp-files directory by default. Set TRANSCRIPT_FOLDER in the server environment to choose another dedicated directory.
+
+1. Copy recordings into mcp-files. Use trusted audio files. Symlinks and subdirectories are excluded.
+2. Ask the client to call list_audio, then transcribe_audio with filenames and model tiny or turbo.
+3. Use batch_status with the batch ID to find ready job IDs. Use read_transcript to return timestamped segments in pages of up to 100.
+4. Use export_transcript with a job ID, base filename and format txt, timed or srt. Existing outputs are never overwritten.
+
+For example, ask “Transcribe interview.mp3 with Tiny and save the subtitles as Interview.srt without returning the transcript text.”
+
+Audio processing is local. First use downloads the model. Tool results, including filenames and any text you request, can be sent to the AI provider. Keep sensitive files outside the shared folder. Run `.venv/bin/python mcp_smoke.py` to test with synthesized speech in a temporary folder.

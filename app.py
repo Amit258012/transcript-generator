@@ -181,4 +181,4 @@ def export(key: str, fmt: str):
     return PlainTextResponse(body+"\n",headers={"Content-Disposition":f"attachment; filename=transcript.{fmt}"})
 
 
-app.mount("/", StaticFiles(directory="dist",html=True))
+app.mount("/", StaticFiles(directory=Path(__file__).parent/"dist",html=True,check_dir=False))

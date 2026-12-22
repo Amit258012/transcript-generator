@@ -28,3 +28,9 @@ Nine unit tests passed. Chrome verified both Tiny and Turbo on duplicate names, 
 - [x] Verify cancellation, keyboard controls, duplicate batch names and all three downloads in Chrome
 
 - [x] Choose a save location for all three exports. Tested simulated picker writes, cancellation and browser download fallback.
+
+## Local MCP
+- [x] Verify stdio discovery, batch processing, status, reading and all export formats
+- [x] Test directory boundaries and overwrite protection
+- [x] Verify local Codex and Claude Desktop configuration entries
+- [ ] Confirm tool calls inside both clients after restart
